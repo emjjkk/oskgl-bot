@@ -66,24 +66,22 @@ cd oskgl-bot
 npm install
 ```
 
-The listener has its own dependencies:
-
-```bash
-cd listener
-npm install
-cd ..
-```
-
 Create the required environment variables for the application and listener.
 
 At minimum, the project expects values such as:
 
 ```env
+# .env.local
 DISCORD_TOKEN=your_bot_token
 DISCORD_PUBLIC_KEY=your_discord_public_key
 NEXT_PUBLIC_DISCORD_APPLICATION_ID=your_application_id
 DATABASE_URL=your_database_url
 API_URL=http://localhost:3000
+
+# listener/env
+DISCORD_TOKEN=your_bot_token
+LISTENER_PORT=3001
+API_URL=http://localhost:3000/api/listener
 ```
 
 Run the Next.js application:
@@ -95,8 +93,7 @@ npm run dev
 Then run the Discord Gateway listener separately:
 
 ```bash
-cd listener
-npm run dev
+npm run dev -w @oskgl-bot/listener
 ```
 
 During development, the architecture is:
