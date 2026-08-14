@@ -10,6 +10,7 @@ export default function Home() {
       <div className="w-2xl mb-12">
         <h1 className="text-2xl mb-3">You've landed on the home of <span className="font-bold">oskgl-bot</span> - a custom-built moderation and utility discord bot for the Open Source Kigali discord server</h1>
         <p className="text-md">Github repo: <a href="https://github.com/emjjkk/oskgl-bot" className="text-blue-500 hover:underline">https://github.com/emjjkk/oskgl-bot</a></p>
+        <p className="text-md">Status: <a href="https://stats.uptimerobot.com/Oc33Y7qzjh" className="text-blue-500 hover:underline" target="_blank" rel="noopener noreferrer">View Status</a></p>
         <p className="text-md">Invite link: <a href={inviteUrl} className="text-blue-500 hover:underline" target="_blank" rel="noopener noreferrer">Invite oskgl-bot</a></p>
       </div>
     </main>
