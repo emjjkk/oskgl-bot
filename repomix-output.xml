@@ -1,0 +1,1002 @@
+This file is a merged representation of the entire codebase, combined into a single document by Repomix.
+
+<file_summary>
+This section contains a summary of this file.
+
+<purpose>
+This file contains a packed representation of the entire repository's contents.
+It is designed to be easily consumable by AI systems for analysis, code review,
+or other automated processes.
+</purpose>
+
+<file_format>
+The content is organized as follows:
+1. This summary section
+2. Repository information
+3. Directory structure
+4. Repository files (if enabled)
+5. Multiple file entries, each consisting of:
+  - File path as an attribute
+  - Full contents of the file
+</file_format>
+
+<usage_guidelines>
+- This file should be treated as read-only. Any changes should be made to the
+  original repository files, not this packed version.
+- When processing this file, use the file path to distinguish
+  between different files in the repository.
+- Be aware that this file may contain sensitive information. Handle it with
+  the same level of security as you would the original repository.
+</usage_guidelines>
+
+<notes>
+- Some files may have been excluded based on .gitignore rules and Repomix's configuration
+- Binary files are not included in this packed representation. Please refer to the Repository Structure section for a complete list of file paths, including binary files
+- Files matching patterns in .gitignore are excluded
+- Files matching default ignore patterns are excluded
+- Files are sorted by Git change count (files with more changes are at the bottom)
+</notes>
+
+</file_summary>
+
+<directory_structure>
+app/
+  api/
+    interactions/
+      route.ts
+    listener/
+      route.ts
+  favicon.ico
+  globals.css
+  layout.tsx
+  page.tsx
+commands/
+  commands.json
+  index.ts
+  init-verification.ts
+  ping.ts
+interactions/
+  index.ts
+  verify.ts
+lib/
+  db/
+    actions.ts
+  discord/
+    actions.ts
+    commands.ts
+    interactions.ts
+    rules.ts
+listener/
+  src/
+    discord.ts
+    index.ts
+    normalize.ts
+  package.json
+public/
+  file.svg
+  globe.svg
+  next.svg
+  vercel.svg
+  window.svg
+rules/
+  moderation/
+    ban-specific-channel.ts
+  index.ts
+  types.ts
+scripts/
+  register-commands.ts
+biome.json
+.gitignore
+next.config.ts
+package.json
+postcss.config.mjs
+README.md
+tsconfig.json
+</directory_structure>
+
+<files>
+This section contains the contents of the repository's files.
+
+<file path="app/api/interactions/route.ts">
+import { NextRequest, NextResponse } from 'next/server'
+import { verifyKey } from 'discord-interactions'
+import { handleCommand } from '@/lib/discord/commands'
+import { handleInteraction } from '@/lib/discord/interactions'
+
+export const runtime = 'edge'
+
+const PUBLIC_KEY = process.env.DISCORD_PUBLIC_KEY ?? process.env.NEXT_PUBLIC_DISCORD_PUBLIC_KEY
+
+export async function GET() {
+    return new NextResponse('OK')
+}
+
+export async function POST(req: NextRequest) {
+    try {
+        if (!PUBLIC_KEY) return new NextResponse('Missing Discord public key', { status: 500 })
+
+        const signature = req.headers.get('x-signature-ed25519')
+        const timestamp = req.headers.get('x-signature-timestamp')
+        const rawBody = await req.text()
+
+        if (!signature || !timestamp) return new NextResponse('Missing signature headers', { status: 401 })
+
+        const isValid = await verifyKey(rawBody, signature, timestamp, PUBLIC_KEY)
+        if (!isValid) return new NextResponse('Invalid signature', { status: 401 })
+
+        const interaction = JSON.parse(rawBody)
+        if (interaction.type === 1) return NextResponse.json({ type: 1 })
+        if (interaction.type === 2) return handleCommand(interaction)
+        if (interaction.type === 3) return handleInteraction(interaction)
+
+        return NextResponse.json({ error: 'Unsupported interaction type' }, { status: 400 })
+    } catch (err) {
+        console.error('Discord interaction error:', err)
+        return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 })
+    }
+}
+</file>
+
+<file path="app/api/listener/route.ts">
+import { NextRequest, NextResponse } from 'next/server'
+import { handleRule } from '@/lib/discord/rules'
+
+export async function GET() {
+    return new NextResponse('Listener API OK')
+}
+
+export async function POST(req: NextRequest) {
+    try {
+        await handleRule(await req.json())
+        return NextResponse.json({ ok: true })
+    } catch (err) {
+        console.error('[Listener API] Error:', err)
+        return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 })
+    }
+}
+</file>
+
+<file path="app/globals.css">
+@import "tailwindcss";
+
+:root {
+  --background: #ffffff;
+  --foreground: #171717;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0a0a0a;
+    --foreground: #ededed;
+  }
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: Arial, Helvetica, sans-serif;
+}
+</file>
+
+<file path="app/layout.tsx">
+import type { Metadata } from "next";
+import { Geist_Mono, Outfit } from "next/font/google";
+import "./globals.css";
+
+const geistSans = Outfit({ variable: "--font-geist-sans", subsets: ["latin"]});
+const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"], });
+
+export const metadata: Metadata = { title: "oskgl discord bot" };
+
+export default function RootLayout({ children }: LayoutProps<"/">) {
+  return (
+    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`} >
+      <body className="h-screen">{children}</body>
+    </html>
+  );
+}
+</file>
+
+<file path="app/page.tsx">
+export default function Home() {
+
+  let inviteUrl
+  const clientId = process.env.NEXT_PUBLIC_DISCORD_APPLICATION_ID
+  const permissions = 8 // Admin
+  if (clientId && permissions) inviteUrl = `https://discord.com/api/oauth2/authorize?client_id=${clientId}&permissions=${permissions}&scope=bot%20applications.commands`
+
+  return (
+    <main className="flex flex-col items-center justify-center py-24 px-8 h-full">
+      <div className="w-2xl mb-12">
+        <h1 className="text-2xl mb-3">You've landed on the home of <span className="font-bold">oskgl-bot</span> - a custom-built moderation and utility discord bot for the Open Source Kigali discord server</h1>
+        <p className="text-md">Github repo: <a href="https://github.com/emjjkk/oskgl-bot" className="text-blue-500 hover:underline">https://github.com/emjjkk/oskgl-bot</a></p>
+        <p className="text-md">Invite link: <a href={inviteUrl} className="text-blue-500 hover:underline" target="_blank" rel="noopener noreferrer">Invite oskgl-bot</a></p>
+      </div>
+    </main>
+  );
+}
+</file>
+
+<file path="commands/commands.json">
+[
+    {
+        "name": "ping",
+        "description": "Replies with Pong!"
+    },
+    {
+        "name": "init-verification",
+        "description": "Posts a verification panel in a channel.",
+        "default_member_permissions": "8",
+        "dm_permission": false,
+        "options": [
+            {
+                "name": "channel_id",
+                "description": "The channel id to post the verification panel in.",
+                "type": 3,
+                "required": true
+            }
+        ]
+    }
+]
+</file>
+
+<file path="commands/index.ts">
+import ping from './ping'
+import initVerification from './init-verification'
+
+export default {
+    ping,
+    'init-verification': initVerification,
+}
+</file>
+
+<file path="commands/init-verification.ts">
+import type { APIChatInputApplicationCommandInteraction } from 'discord-api-types/v10'
+
+const DISCORD_API_BASE = 'https://discord.com/api/v10'
+const BOT_TOKEN = process.env.DISCORD_TOKEN
+const VERIFICATION_ROLE_ID = '1537794238933114950'
+
+function getStringOption(interaction: APIChatInputApplicationCommandInteraction, name: string) {
+    const option = interaction.data.options?.find((entry) => entry.name === name)
+    if (!option || !('value' in option) || typeof option.value !== 'string') return null
+    return option.value
+}
+
+function isAdmin(interaction: APIChatInputApplicationCommandInteraction) {
+    const permissions = interaction.member?.permissions
+    if (!permissions) return false
+    return (BigInt(permissions) & BigInt(8)) === BigInt(8)
+}
+
+async function sendVerificationPanel(channelId: string) {
+    if (!BOT_TOKEN) throw new Error('DISCORD_TOKEN is missing.')
+
+    const response = await fetch(`${DISCORD_API_BASE}/channels/${channelId}/messages`, {
+        method: 'POST',
+        headers: { Authorization: `Bot ${BOT_TOKEN}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            content: '## We\'re excited to have you here! \nPlease click the button below to get verified and access the rest of the channels. This helps us defend against raids and ensures a better experience for everyone. \n <:BLANK_ICON:1497426116070211614>',
+            components: [{
+                type: 1,
+                components: [{ type: 2, style: 3, label: '✔ Click to Verify', custom_id: `verify:${VERIFICATION_ROLE_ID}`}],
+            }],
+        }),
+    })
+
+    if (!response.ok) {
+        throw new Error(`Failed to send verification panel: ${response.status} ${await response.text()}`)
+    }
+}
+
+export default async function initVerification(interaction: APIChatInputApplicationCommandInteraction) {
+    const channelId = getStringOption(interaction, 'channel_id')
+
+    if (!isAdmin(interaction)) {  return {type: 4, data: { content: 'You need Administrator permission to use this command.', flags: 64 }}}
+    if (!channelId) { return { type: 4, data: { content: 'Please provide a valid channel id.', flags: 64 }} }
+    if (!VERIFICATION_ROLE_ID) { return {  type: 4,  data: { content: 'Missing verification role id.', flags: 64 }} }
+
+    await sendVerificationPanel(channelId)
+    return { type: 4, data: { content: `Verification panel posted in <#${channelId}>.`, flags: 64}}
+}
+</file>
+
+<file path="commands/ping.ts">
+import type { APIChatInputApplicationCommandInteraction } from 'discord-api-types/v10'
+
+export default function ping(_interaction: APIChatInputApplicationCommandInteraction) {
+    return { type: 4, data: { content: 'Pong!' }}
+}
+</file>
+
+<file path="interactions/index.ts">
+import verify from './verify'
+
+export default {
+    verify,
+}
+</file>
+
+<file path="interactions/verify.ts">
+import type { APIMessageComponentInteraction } from 'discord-api-types/v10'
+
+const DISCORD_API_BASE = 'https://discord.com/api/v10'
+const BOT_TOKEN = process.env.DISCORD_TOKEN
+
+export default async function verify(interaction: APIMessageComponentInteraction, roleId: string) {
+    if (!BOT_TOKEN) throw new Error('DISCORD_TOKEN is missing.')
+
+    const guildId = interaction.guild_id
+    const userId = interaction.member?.user?.id ?? interaction.user?.id
+
+    if (!guildId || !userId) {  return { type: 4, data: { content: 'This verification button can only be used inside a server.', flags: 64 }}}
+
+    const response = await fetch(
+        `${DISCORD_API_BASE}/guilds/${guildId}/members/${userId}/roles/${roleId}`,
+        {
+            method: 'PUT',
+            headers: { Authorization: `Bot ${BOT_TOKEN}` },
+        }
+    )
+
+    if (!response.ok && response.status !== 204) { throw new Error(`Failed to add verification role: ${response.status} ${await response.text()}`)}
+
+    return { type: 4, data: { content: 'You are now verified.' }}
+}
+</file>
+
+<file path="lib/db/actions.ts">
+// app/actions.ts
+"use server";
+import { neon } from "@neondatabase/serverless";
+
+export async function getData(query: string) {
+    const sql = neon(process.env.DATABASE_URL as string);
+    const data = await sql`${query}`;
+    return data;
+}
+</file>
+
+<file path="lib/discord/actions.ts">
+const DISCORD_API_BASE = 'https://discord.com/api/v10'
+const BOT_TOKEN = process.env.DISCORD_TOKEN
+
+async function request(path: string, options: RequestInit = {}) {
+    if (!BOT_TOKEN) throw new Error('DISCORD_TOKEN is missing.')
+
+    const url = `${DISCORD_API_BASE}${path}`
+
+    console.log('[Discord API] Request:', options.method ?? 'GET', url)
+
+    try {
+        const response = await fetch(url, {
+            ...options,
+            headers: {
+                Authorization: `Bot ${BOT_TOKEN}`,
+                ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+                ...options.headers,
+            },
+        })
+
+        if (!response.ok) {
+            throw new Error(`Discord API error: ${response.status} ${await response.text()}`)
+        }
+
+        return response
+    } catch (err) {
+        console.error('[Discord API] Request failed:', err)
+        throw err
+    }
+}
+
+export async function sendMessage(channelId: string, content: string) {
+    return request(`/channels/${channelId}/messages`, {
+        method: 'POST',
+        body: JSON.stringify({ content }),
+    })
+}
+
+export async function banMember(guildId: string, userId: string, reason?: string) {
+    return request(`/guilds/${guildId}/bans/${userId}`, {
+        method: 'PUT',
+        headers: reason ? { 'X-Audit-Log-Reason': reason } : {},
+    })
+}
+
+export async function kickMember(guildId: string, userId: string, reason?: string) {
+    return request(`/guilds/${guildId}/members/${userId}`, {
+        method: 'DELETE',
+        headers: reason ? { 'X-Audit-Log-Reason': reason } : {},
+    })
+}
+
+export async function timeoutMember(guildId: string, userId: string, duration: number, reason?: string) {
+    const until = new Date(Date.now() + duration * 1000).toISOString()
+
+    return request(`/guilds/${guildId}/members/${userId}`, {
+        method: 'PATCH',
+        headers: reason ? { 'X-Audit-Log-Reason': reason } : {},
+        body: JSON.stringify({ communication_disabled_until: until }),
+    })
+}
+
+export async function removeTimeout(guildId: string, userId: string, reason?: string) {
+    return request(`/guilds/${guildId}/members/${userId}`, {
+        method: 'PATCH',
+        headers: reason ? { 'X-Audit-Log-Reason': reason } : {},
+        body: JSON.stringify({ communication_disabled_until: null }),
+    })
+}
+
+export async function addRole(guildId: string, userId: string, roleId: string, reason?: string) {
+    return request(`/guilds/${guildId}/members/${userId}/roles/${roleId}`, {
+        method: 'PUT',
+        headers: reason ? { 'X-Audit-Log-Reason': reason } : {},
+    })
+}
+
+export async function removeRole(guildId: string, userId: string, roleId: string, reason?: string) {
+    return request(`/guilds/${guildId}/members/${userId}/roles/${roleId}`, {
+        method: 'DELETE',
+        headers: reason ? { 'X-Audit-Log-Reason': reason } : {},
+    })
+}
+</file>
+
+<file path="lib/discord/commands.ts">
+import type { APIChatInputApplicationCommandInteraction } from 'discord-api-types/v10'
+import commands from '@/commands'
+
+export async function handleCommand(interaction: APIChatInputApplicationCommandInteraction) {
+    const handler = commands[interaction.data.name as keyof typeof commands]
+
+    if (!handler) {
+        return new Response(JSON.stringify({
+            type: 4,
+            data: { content: 'Unknown command', flags: 64 },
+        }), { status: 400, headers: { 'Content-Type': 'application/json' } })
+    }
+
+    return new Response(JSON.stringify(await handler(interaction)), {
+        headers: { 'Content-Type': 'application/json' },
+    })
+}
+</file>
+
+<file path="lib/discord/interactions.ts">
+import type { APIMessageComponentInteraction } from 'discord-api-types/v10'
+import interactions from '@/interactions'
+
+type InteractionHandler = (interaction: APIMessageComponentInteraction, ...args: string[]) => unknown
+
+export async function handleInteraction(interaction: APIMessageComponentInteraction) {
+    const [name, ...args] = interaction.data.custom_id.split(':')
+    const handler = interactions[name as keyof typeof interactions] as InteractionHandler | undefined
+
+    if (!handler) {
+        return new Response(JSON.stringify({
+            type: 4,
+            data: { content: 'Unknown interaction.', flags: 64 },
+        }), { status: 400, headers: { 'Content-Type': 'application/json' } })
+    }
+
+    return new Response(JSON.stringify(await handler(interaction, ...args)), {
+        headers: { 'Content-Type': 'application/json' },
+    })
+}
+</file>
+
+<file path="lib/discord/rules.ts">
+import type { RuleEvent, RuleContext } from '@/rules/types'
+import * as rules from '@/rules'
+import * as discord from './actions'
+
+export async function handleRule(event: RuleEvent) {
+    const ctx: RuleContext = { discord }
+
+    for (const rule of Object.values(rules)) {
+        if (rule.event !== event.type) continue
+
+        try {
+            await rule.run(event, ctx)
+        } catch (err) {
+            console.error(`[Rule] ${rule.event} failed:`, err)
+
+            if (event.channelId) {
+                await discord.sendMessage(
+                    event.channelId,
+                    `Couldn't complete task: ${err instanceof Error ? err.message : 'Unknown error'}`
+                )
+            }
+        }
+    }
+}
+</file>
+
+<file path="listener/src/discord.ts">
+import WebSocket from 'ws'
+import { normalizeEvent } from './normalize'
+
+const IGNORED_EVENTS = ['READY', 'RESUMED']
+const DISCORD_TOKEN = process.env.DISCORD_TOKEN
+const GATEWAY_URL = 'wss://gateway.discord.gg/?v=10&encoding=json'
+
+const INTENTS =
+    1 |       // GUILDS
+    2 |       // GUILD_MEMBERS
+    512 |     // GUILD_MESSAGES
+    32768     // MESSAGE_CONTENT
+
+export function connectDiscord() {
+    if (!DISCORD_TOKEN) throw new Error('DISCORD_TOKEN is missing.')
+
+    const ws = new WebSocket(GATEWAY_URL)
+
+    ws.on('open', () => console.log('[Discord] Gateway connected'))
+
+    ws.on('message', async (data) => {
+        const payload = JSON.parse(data.toString())
+
+        if (payload.op === 10) {
+            console.log('[Discord] Gateway ready')
+
+            ws.send(JSON.stringify({
+                op: 2,
+                d: {
+                    token: DISCORD_TOKEN,
+                    intents: INTENTS,
+                    properties: {
+                        os: 'linux',
+                        browser: 'oskgl-bot',
+                        device: 'oskgl-bot',
+                    },
+                },
+            }))
+
+            return
+        }
+
+        if (payload.op === 0) {
+            console.log('[Discord] Event:', payload.t)
+
+            if (IGNORED_EVENTS.includes(payload.t)) return
+
+            const event = normalizeEvent(payload.t, payload.d)
+            if (!event) return
+
+            console.log('[Discord] Normalized:', event)
+            await sendEvent(event)
+        }
+    })
+
+    ws.on('close', (code, reason) => {
+        console.log(`[Discord] Gateway disconnected: ${code} ${reason.toString()}`)
+        setTimeout(connectDiscord, 5000)
+    })
+
+    ws.on('error', (err) => {
+        console.error('[Discord] Gateway error:', err)
+    })
+}
+
+async function sendEvent(event: unknown) {
+    try {
+        const response = await fetch('http://localhost:3000/api/listener', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(event),
+        })
+
+        if (!response.ok) {
+            console.error(`[Listener] API returned ${response.status}: ${await response.text()}`)
+            return
+        }
+
+        console.log('[Listener] Event sent successfully')
+    } catch (err) {
+        console.error('[Listener] Failed to send event:', err)
+    }
+}
+</file>
+
+<file path="listener/src/index.ts">
+import 'dotenv/config'
+import express from 'express'
+import { connectDiscord } from './discord'
+
+const app = express()
+const PORT = Number(process.env.LISTENER_PORT ?? 3001)
+
+app.get('/', (_, res) => res.send('Listener OK'))
+app.listen(PORT, () => { console.log(`Listener running on port ${PORT}`) })
+
+connectDiscord()
+</file>
+
+<file path="listener/src/normalize.ts">
+export function normalizeEvent(type: string, data: any) {
+    switch (type) {
+        case 'GUILD_CREATE':
+            return {
+                type: 'guild.create',
+                guildId: data.id,
+                name: data.name,
+            }
+
+        case 'MESSAGE_CREATE':
+            return {
+                type: 'message.create',
+                guildId: data.guild_id,
+                channelId: data.channel_id,
+                messageId: data.id,
+                author: {
+                    id: data.author.id,
+                    username: data.author.username,
+                    bot: data.author.bot ?? false,
+                },
+                content: data.content,
+            }
+
+        case 'GUILD_MEMBER_REMOVE':
+            return {
+                type: 'member.leave',
+                guildId: data.guild_id,
+                user: {
+                    id: data.user.id,
+                    username: data.user.username,
+                },
+            }
+
+        case 'MESSAGE_CREATE':
+            return {
+                type: 'message.create',
+                guildId: data.guild_id,
+                channelId: data.channel_id,
+                messageId: data.id,
+                author: {
+                    id: data.author.id,
+                    username: data.author.username,
+                },
+                content: data.content,
+            }
+
+        default:
+            return {
+                type: type.toLowerCase(),
+                data,
+            }
+    }
+}
+</file>
+
+<file path="listener/package.json">
+{
+  "name": "@oskgl-bot/listener",
+  "version": "1.0.0",
+  "description": "",
+  "license": "ISC",
+  "author": "",
+  "type": "commonjs",
+  "main": "index.js",
+  "scripts": {
+    "dev": "tsx src/index.ts",
+    "start": "tsx src/index.ts"
+  },
+  "dependencies": {
+    "dotenv": "^17.4.2",
+    "express": "^5",
+    "ws": "^8"
+  },
+  "devDependencies": {
+    "@types/express": "^5",
+    "@types/node": "^20",
+    "@types/ws": "^8",
+    "tsx": "^4",
+    "typescript": "^5"
+  }
+}
+</file>
+
+<file path="public/file.svg">
+<svg fill="none" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg"><path d="M14.5 13.5V5.41a1 1 0 0 0-.3-.7L9.8.29A1 1 0 0 0 9.08 0H1.5v13.5A2.5 2.5 0 0 0 4 16h8a2.5 2.5 0 0 0 2.5-2.5m-1.5 0v-7H8v-5H3v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1M9.5 5V2.12L12.38 5zM5.13 5h-.62v1.25h2.12V5zm-.62 3h7.12v1.25H4.5zm.62 3h-.62v1.25h7.12V11z" clip-rule="evenodd" fill="#666" fill-rule="evenodd"/></svg>
+</file>
+
+<file path="public/globe.svg">
+<svg fill="none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><g clip-path="url(#a)"><path fill-rule="evenodd" clip-rule="evenodd" d="M10.27 14.1a6.5 6.5 0 0 0 3.67-3.45q-1.24.21-2.7.34-.31 1.83-.97 3.1M8 16A8 8 0 1 0 8 0a8 8 0 0 0 0 16m.48-1.52a7 7 0 0 1-.96 0H7.5a4 4 0 0 1-.84-1.32q-.38-.89-.63-2.08a40 40 0 0 0 3.92 0q-.25 1.2-.63 2.08a4 4 0 0 1-.84 1.31zm2.94-4.76q1.66-.15 2.95-.43a7 7 0 0 0 0-2.58q-1.3-.27-2.95-.43a18 18 0 0 1 0 3.44m-1.27-3.54a17 17 0 0 1 0 3.64 39 39 0 0 1-4.3 0 17 17 0 0 1 0-3.64 39 39 0 0 1 4.3 0m1.1-1.17q1.45.13 2.69.34a6.5 6.5 0 0 0-3.67-3.44q.65 1.26.98 3.1M8.48 1.5l.01.02q.41.37.84 1.31.38.89.63 2.08a40 40 0 0 0-3.92 0q.25-1.2.63-2.08a4 4 0 0 1 .85-1.32 7 7 0 0 1 .96 0m-2.75.4a6.5 6.5 0 0 0-3.67 3.44 29 29 0 0 1 2.7-.34q.31-1.83.97-3.1M4.58 6.28q-1.66.16-2.95.43a7 7 0 0 0 0 2.58q1.3.27 2.95.43a18 18 0 0 1 0-3.44m.17 4.71q-1.45-.12-2.69-.34a6.5 6.5 0 0 0 3.67 3.44q-.65-1.27-.98-3.1" fill="#666"/></g><defs><clipPath id="a"><path fill="#fff" d="M0 0h16v16H0z"/></clipPath></defs></svg>
+</file>
+
+<file path="public/next.svg">
+<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 394 80"><path fill="#000" d="M262 0h68.5v12.7h-27.2v66.6h-13.6V12.7H262V0ZM149 0v12.7H94v20.4h44.3v12.6H94v21h55v12.6H80.5V0h68.7zm34.3 0h-17.8l63.8 79.4h17.9l-32-39.7 32-39.6h-17.9l-23 28.6-23-28.6zm18.3 56.7-9-11-27.1 33.7h17.8l18.3-22.7z"/><path fill="#000" d="M81 79.3 17 0H0v79.3h13.6V17l50.2 62.3H81Zm252.6-.4c-1 0-1.8-.4-2.5-1s-1.1-1.6-1.1-2.6.3-1.8 1-2.5 1.6-1 2.6-1 1.8.3 2.5 1a3.4 3.4 0 0 1 .6 4.3 3.7 3.7 0 0 1-3 1.8zm23.2-33.5h6v23.3c0 2.1-.4 4-1.3 5.5a9.1 9.1 0 0 1-3.8 3.5c-1.6.8-3.5 1.3-5.7 1.3-2 0-3.7-.4-5.3-1s-2.8-1.8-3.7-3.2c-.9-1.3-1.4-3-1.4-5h6c.1.8.3 1.6.7 2.2s1 1.2 1.6 1.5c.7.4 1.5.5 2.4.5 1 0 1.8-.2 2.4-.6a4 4 0 0 0 1.6-1.8c.3-.8.5-1.8.5-3V45.5zm30.9 9.1a4.4 4.4 0 0 0-2-3.3 7.5 7.5 0 0 0-4.3-1.1c-1.3 0-2.4.2-3.3.5-.9.4-1.6 1-2 1.6a3.5 3.5 0 0 0-.3 4c.3.5.7.9 1.3 1.2l1.8 1 2 .5 3.2.8c1.3.3 2.5.7 3.7 1.2a13 13 0 0 1 3.2 1.8 8.1 8.1 0 0 1 3 6.5c0 2-.5 3.7-1.5 5.1a10 10 0 0 1-4.4 3.5c-1.8.8-4.1 1.2-6.8 1.2-2.6 0-4.9-.4-6.8-1.2-2-.8-3.4-2-4.5-3.5a10 10 0 0 1-1.7-5.6h6a5 5 0 0 0 3.5 4.6c1 .4 2.2.6 3.4.6 1.3 0 2.5-.2 3.5-.6 1-.4 1.8-1 2.4-1.7a4 4 0 0 0 .8-2.4c0-.9-.2-1.6-.7-2.2a11 11 0 0 0-2.1-1.4l-3.2-1-3.8-1c-2.8-.7-5-1.7-6.6-3.2a7.2 7.2 0 0 1-2.4-5.7 8 8 0 0 1 1.7-5 10 10 0 0 1 4.3-3.5c2-.8 4-1.2 6.4-1.2 2.3 0 4.4.4 6.2 1.2 1.8.8 3.2 2 4.3 3.4 1 1.4 1.5 3 1.5 5h-5.8z"/></svg>
+</file>
+
+<file path="public/vercel.svg">
+<svg fill="none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1155 1000"><path d="m577.3 0 577.4 1000H0z" fill="#fff"/></svg>
+</file>
+
+<file path="public/window.svg">
+<svg fill="none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path fill-rule="evenodd" clip-rule="evenodd" d="M1.5 2.5h13v10a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1zM0 1h16v11.5a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 0 12.5zm3.75 4.5a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5M7 4.75a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0m1.75.75a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5" fill="#666"/></svg>
+</file>
+
+<file path="rules/moderation/ban-specific-channel.ts">
+import type { Rule } from '../types'
+
+const CHANNEL_ID = 'YOUR_CHANNEL_ID'
+
+const rule: Rule = {
+    event: 'message.create',
+
+    async run(event, ctx) {
+        if (event.channelId !== CHANNEL_ID) return
+        if (event.author?.bot) return
+        if (!event.guildId || !event.author?.id) return
+
+        await ctx.discord.banMember(
+            event.guildId,
+            event.author.id,
+            'Posted in a restricted channel.'
+        )
+    },
+}
+
+export default rule
+</file>
+
+<file path="rules/index.ts">
+export { default as banSpecificChannel } from './moderation/ban-specific-channel'
+</file>
+
+<file path="rules/types.ts">
+export type RuleEvent = {
+    type: string
+    guildId?: string
+    channelId?: string
+    messageId?: string
+    author?: {
+        id: string
+        username: string
+        bot?: boolean
+    }
+    content?: string
+    [key: string]: unknown
+}
+
+export type RuleContext = {
+    discord: typeof import('@/lib/discord/actions')
+}
+
+export type Rule = {
+    event: string
+    run: (event: RuleEvent, ctx: RuleContext) => Promise<void> | void
+}
+</file>
+
+<file path="scripts/register-commands.ts">
+// Utility script to register slash commands with Discord API. 
+// Intended to be run from the command line with `npx tsx scripts/register-commands.ts`.
+
+import { REST } from '@discordjs/rest'
+import { Routes } from 'discord-api-types/v10'
+import readline from 'readline'
+import COMMANDS from '../commands/commands.json'
+
+const rl = readline.createInterface({ input: process.stdin, output: process.stdout })
+
+function ask(question: string): Promise<string> {
+    return new Promise((resolve) => { rl.question(question, (answer) => resolve(answer.trim())) })
+}
+
+async function main() {
+    try {
+
+        const DISCORD_TOKEN = await ask('Enter your Discord Bot Token: ')
+        const DISCORD_APPLICATION_ID = await ask('Enter your Discord Application ID: ')
+        if (!DISCORD_TOKEN || !DISCORD_APPLICATION_ID) { throw new Error('Both token and application ID are required!') }
+
+        const rest = new REST({ version: '10' }).setToken(DISCORD_TOKEN)
+        console.log('Registering slash commands...')
+
+        await rest.put( Routes.applicationCommands(DISCORD_APPLICATION_ID), { body: COMMANDS })
+        console.log('Slash commands registered!')
+
+    } catch (err) { console.error('Error registering commands:', err)  } finally {rl.close()}
+}
+
+main()
+</file>
+
+<file path="biome.json">
+{
+  "$schema": "https://biomejs.dev/schemas/2.4.2/schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "ignoreUnknown": true,
+    "includes": ["**", "!node_modules", "!.next", "!dist", "!build"]
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2
+  },
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    }
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "recommended": true
+    },
+    "domains": {
+      "next": "recommended",
+      "react": "recommended"
+    }
+  },
+  "assist": {
+    "actions": {
+      "source": {
+        "organizeImports": "on"
+      }
+    }
+  }
+}
+</file>
+
+<file path=".gitignore">
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# testing
+/coverage
+
+# next.js
+/.next/
+/out/
+
+# production
+/build
+
+# misc
+.DS_Store
+*.pem
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# env files (can opt-in for committing if needed)
+.env*
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+</file>
+
+<file path="next.config.ts">
+import type { NextConfig } from "next";
+
+module.exports = { allowedDevOrigins: ['lianoid-aracelis-ungroaning.ngrok-free.dev', '*.vercel.app', 'localhost:3000']}
+
+export const nextConfig: NextConfig = {
+  /* config options here */
+};
+
+export default nextConfig;
+</file>
+
+<file path="package.json">
+{
+  "name": "oskgl-bot",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": ["listener"],
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "biome check",
+    "format": "biome format --write"
+  },
+  "dependencies": {
+    "@discordjs/rest": "^2.6.3",
+    "@neondatabase/serverless": "^1.1.0",
+    "discord-interactions": "^4.4.0",
+    "neon": "^3.2.0",
+    "next": "16.3.1",
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.4.2",
+    "@tailwindcss/postcss": "^4",
+    "@types/express": "^5.0.6",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@types/ws": "^8.18.1",
+    "tailwindcss": "^4",
+    "tsx": "^4.23.12",
+    "typescript": "^5"
+  }
+}
+</file>
+
+<file path="postcss.config.mjs">
+const config = {
+  plugins: {
+    "@tailwindcss/postcss": {},
+  },
+};
+
+export default config;
+</file>
+
+<file path="README.md">
+# oskgl-discord-bot
+
+This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+</file>
+
+<file path="tsconfig.json">
+{
+  "compilerOptions": {
+    "target": "ES2017",
+    "lib": ["dom", "dom.iterable", "esnext"],
+    "allowJs": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "noEmit": true,
+    "esModuleInterop": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "jsx": "react-jsx",
+    "incremental": true,
+    "plugins": [
+      {
+        "name": "next"
+      }
+    ],
+    "paths": {
+      "@/*": ["./*"]
+    }
+  },
+  "include": [
+    "next-env.d.ts",
+    "**/*.ts",
+    "**/*.tsx",
+    ".next/types/**/*.ts",
+    ".next/dev/types/**/*.ts",
+    "**/*.mts"
+  ],
+  "exclude": ["node_modules"]
+}
+</file>
+
+</files>

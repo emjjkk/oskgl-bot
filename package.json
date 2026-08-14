@@ -1,0 +1,34 @@
+{
+  "name": "oskgl-bot",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": ["listener"],
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "biome check",
+    "format": "biome format --write"
+  },
+  "dependencies": {
+    "@discordjs/rest": "^2.6.3",
+    "@neondatabase/serverless": "^1.1.0",
+    "discord-interactions": "^4.4.0",
+    "neon": "^3.2.0",
+    "next": "16.3.1",
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.4.2",
+    "@tailwindcss/postcss": "^4",
+    "@types/express": "^5.0.6",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@types/ws": "^8.18.1",
+    "tailwindcss": "^4",
+    "tsx": "^4.23.12",
+    "typescript": "^5"
+  }
+}

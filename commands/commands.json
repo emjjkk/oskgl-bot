@@ -1,0 +1,20 @@
+[
+    {
+        "name": "ping",
+        "description": "Replies with Pong!"
+    },
+    {
+        "name": "init-verification",
+        "description": "Posts a verification panel in a channel.",
+        "default_member_permissions": "8",
+        "dm_permission": false,
+        "options": [
+            {
+                "name": "channel_id",
+                "description": "The channel id to post the verification panel in.",
+                "type": 3,
+                "required": true
+            }
+        ]
+    }
+]
