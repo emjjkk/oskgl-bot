@@ -73,6 +73,19 @@ export function connectDiscord() {
                         },
                     }))
 
+                    socket.send(JSON.stringify({
+                        op: 3,
+                        d: {
+                            since: null,
+                            activities: [{
+                                name: 'Open Source Kigali',
+                                type: 3,
+                            }],
+                            status: 'online',
+                            afk: false,
+                        },
+                    }))
+
                     console.log(`[Discord] Gateway identified. Heartbeat every ${interval}ms`)
                     return
                 }
