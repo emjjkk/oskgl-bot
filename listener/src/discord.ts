@@ -78,7 +78,7 @@ export function connectDiscord() {
                         d: {
                             since: null,
                             activities: [{
-                                name: 'Open Source Kigali',
+                                name: 'the Open Source Kigali Discord Community',
                                 type: 3,
                             }],
                             status: 'online',
